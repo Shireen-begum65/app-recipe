@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Your Favorite Meals</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: url("https://images.unsplash.com/photo-1510626176961-4b57d4fbad03?auto=format&fit=crop&w=1400&q=80")
+          no-repeat center center fixed;
+        background-size: cover;
+      }
+
+      nav {
+        background-color: #333;
+        padding: 10px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      nav a {
+        color: white;
+        text-decoration: none;
+        margin-right: 20px;
+        font-weight: bold;
+      }
+
+      nav a:hover {
+        text-decoration: underline;
+      }
+
+      h2 {
+        margin: 20px;
+        color: #fff;
+        text-shadow: 1px 1px 4px #000;
+      }
+
+      #favList {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        padding: 20px;
+        list-style: none;
+      }
+
+      .mealCard {
+        background: rgba(255, 255, 255, 0.95);
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 15px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+      }
+
+      .mealCard img {
+        width: 120px;
+        height: 120px;
+        object-fit: cover;
+        border-radius: 6px;
+        margin-bottom: 10px;
+      }
+
+      .mealCard a {
+        color: #0077cc;
+        text-decoration: none;
+        font-size: 0.9em;
+      }
+
+      .mealCard a:hover {
+        text-decoration: underline;
+      }
+
+      .removeBtn,
+      .saveBtn {
+        position: absolute;
+        top: 8px;
+        padding: 4px 8px;
+        border: none;
+        color: white;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+      }
+
+      .removeBtn {
+        right: 8px;
+        background: #ff4c4c;
+      }
+
+      .removeBtn:hover {
+        background: #e04343;
+      }
+
+      .saveBtn {
+        left: 8px;
+        background: #4caf50;
+      }
+
+      .saveBtn.unsave {
+        background: #999;
+      }
+
+      .bottom-buttons {
+        text-align: center;
+        margin: 20px;
+      }
+
+      .bottom-buttons button {
+        padding: 10px 20px;
+        margin: 10px;
+        cursor: pointer;
+        border: none;
+        border-radius: 5px;
+        font-weight: bold;
+      }
+
+      .backBtn {
+        background-color: #444;
+        color: white;
+      }
+
+      .nextBtn {
+        background-color: #0077cc;
+        color: white;
+      }
+
+      .viewSavedBtn {
+        background-color: #f9a825;
+        color: white;
+      }
+      .clearAll {
+        background-color: #d32f2f;
+        color: white;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div>
+        <a href="choose-category.html">Home</a>
+        <a href="fav.html">Favorites</a>
+        <a href="saved.html">Saved Items</a>
+      </div>
+    </nav>
+    <h2>Your Selected Meals</h2>
+    <ul id="favList">
+      <li>Loading your foodlist...</li>
+    </ul>
+    <div class="bottom-buttons">
+      <button class="clearAll" onclick="clearFavorites()">Clear All</button>
+      <button class="backBtn" onclick="goBack()">Add More Items</button>
+      <button class="viewSavedBtn" onclick="viewSaved()">View Saved</button>
+      <button class="nextBtn" onclick="location.href='thank.html'">Next</button>
+    </div>
+    <script>
+      async function fetchMealById(id) {
+        const res = await fetch(
+          `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`
+        );
+        const data = await res.json();
+        return data.meals ? data.meals[0] : null;
+      }
+      async function loadFavorites() {
+        const favList = document.getElementById("favList");
+        const favorites = JSON.parse(
+          localStorage.getItem("selectedItems") || "[]"
+        );
+        const savedItems = JSON.parse(
+          localStorage.getItem("savedItems") || "[]"
+        );
+
+        if (favorites.length === 0) {
+          favList.innerHTML = "<li>No favorites selected yet.</li>";
+          return;
+        }
+        favList.innerHTML = "";
+        const mealPromises = favorites.map((fav) => fetchMealById(fav.id));
+        const meals = await Promise.all(mealPromises);
+        meals.forEach((meal) => {
+          if (!meal) return;
+          const li = document.createElement("li");
+          li.className = "mealCard";
+          const removeBtn = document.createElement("button");
+          removeBtn.className = "removeBtn";
+          removeBtn.textContent = "Remove";
+          removeBtn.onclick = () => removeFavorite(meal.idMeal);
+          const isSaved = savedItems.find((saved) => saved.id === meal.idMeal);
+          const saveBtn = document.createElement("button");
+          saveBtn.className = "saveBtn" + (isSaved ? " unsave" : "");
+          saveBtn.textContent = isSaved ? "Unsave" : "Save";
+          saveBtn.onclick = () => toggleSave(meal);
+          const img = document.createElement("img");
+          img.src = meal.strMealThumb;
+          img.alt = meal.strMeal;
+          const name = document.createElement("div");
+          name.textContent = meal.strMeal;
+          name.style.fontWeight = "bold";
+          name.style.marginBottom = "8px";
+          const link = document.createElement("a");
+          link.href =
+            meal.strSource || `https://www.themealdb.com/meal/${meal.idMeal}`;
+          link.target = "_blank";
+          link.textContent = "View Recipe";
+          li.appendChild(removeBtn);
+          li.appendChild(saveBtn);
+          li.appendChild(img);
+          li.appendChild(name);
+          li.appendChild(link);
+          favList.appendChild(li);
+        });
+      }
+      function removeFavorite(id) {
+        let favorites = JSON.parse(
+          localStorage.getItem("selectedItems") || "[]"
+        );
+        favorites = favorites.filter((meal) => meal.id !== id);
+        localStorage.setItem("selectedItems", JSON.stringify(favorites));
+        loadFavorites();
+      }
+      function clearFavorites() {
+        localStorage.removeItem("selectedItems");
+        loadFavorites();
+      }
+      function toggleSave(meal) {
+        let saved = JSON.parse(localStorage.getItem("savedItems") || "[]");
+        const index = saved.findIndex((item) => item.id === meal.idMeal);
+        if (index > -1) {
+          saved.splice(index, 1);
+        } else {
+          saved.push({ id: meal.idMeal, name: meal.strMeal });
+        }
+        localStorage.setItem("savedItems", JSON.stringify(saved));
+        loadFavorites();
+      }
+      function goBack() {
+        window.location.href = "category.html";
+      }
+      function viewSaved() {
+        window.location.href = "saved.html";
+      }
+      window.onload = loadFavorites;
+    </script>
+  </body>
+</html>
+
